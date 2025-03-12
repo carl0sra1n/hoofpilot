@@ -160,6 +160,20 @@ AdvancedNetworking::AdvancedNetworking(QWidget* parent, WifiManager* wifi): QWid
   list->addItem(new SshToggle());
   list->addItem(new SshControl());
 
+  // ADB toggle
+  const bool adbEnabled = params.getBool("AdbEnabled");
+  ToggleControl *adbToggle = new ToggleControl(tr("Enable ADB"), "", "", adbEnabled);
+  QObject::connect(adbToggle, &ToggleControl::toggleFlipped, [=](bool state) {
+    params.putBool("AdbEnabled", state);
+    // Commands to enable/disable ADB (modify based on system requirements)
+    if (state) {
+      QProcess::startDetached("sh", {"-c", "setprop service.adb.tcp.port 5555 && sudo systemctl start adbd"});
+    } else {
+      QProcess::startDetached("sh", {"-c", "sudo systemctl stop adbd"});
+    }
+  });
+  list->addItem(adbToggle);
+
   // Roaming toggle
   const bool roamingEnabled = params.getBool("GsmRoaming");
   roamingToggle = new ToggleControl(tr("Enable Roaming"), "", "", roamingEnabled);
