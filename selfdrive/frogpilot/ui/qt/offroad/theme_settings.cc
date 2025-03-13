@@ -102,7 +102,6 @@ QString storeThemeName(const QString &input, const std::string &paramKey, Params
 
 FrogPilotThemesPanel::FrogPilotThemesPanel(FrogPilotSettingsWindow *parent) : FrogPilotListWidget(parent), parent(parent) {
   const std::vector<std::tuple<QString, QString, QString, QString>> themeToggles {
-    {"PersonalizeOpenpilot", tr("Custom Theme"), tr("Custom openpilot themes."), "../frogpilot/assets/toggle_icons/frog.png"},
     {"CustomColors", tr("Color Scheme"), tr("Changes out openpilot's color scheme."), ""},
     {"CustomDistanceIcons", "Distance Button", "Changes out openpilot's distance button icons.", ""},
     {"CustomIcons", tr("Icon Pack"), tr("Changes out openpilot's icon pack."), ""},
