@@ -56,10 +56,10 @@ def run_new_modeld(started, params, CP: car.CarParams, classic_model, frogpilot_
 
 # hoofpilot functions
 def start_stream_encoder(started: bool, params: Params, CP: car.CarParams, classic_model, frogpilot_toggles) -> bool:
-  return params.get_bool("LiveSteaming") or (started and CP.notCar)
+  return params.get_bool("LiveStreamRunning") or (started and CP.notCar)
 
 def start_camerad(started: bool, params: Params, CP: car.CarParams, classic_model, frogpilot_toggles) -> bool:
-  return started or params.get_bool("IsDriverViewEnabled") or params.get_bool("LiveSteaming")
+  return started or params.get_bool("IsDriverViewEnabled") or params.get_bool("LiveStreamRunning")
 
 procs = [
   DaemonProcess("manage_athenad", "system.athena.manage_athenad", "AthenadPid"),
