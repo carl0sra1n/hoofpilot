@@ -45,64 +45,8 @@ void downloadThemeAsset(const QString &input, const std::string &paramKey, const
   updateAssetParam(assetParam, params, input, false);
 }
 
-QStringList getThemeList(const QDir &themePacksDirectory, const QString &subFolder, const QString &assetParam, Params &params) {
-  bool useFiles = subFolder.isEmpty();
-
-  QString currentAsset = QString::fromStdString(params.get(assetParam.toStdString()));
-  QStringList themeList;
-  for (const QFileInfo &entry : themePacksDirectory.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot)) {
-    if (entry.baseName() == currentAsset) {
-      continue;
-    }
-
-    if (useFiles && entry.isDir()) {
-      continue;
-    }
-
-    if (!useFiles) {
-      QString targetPath = QDir(entry.filePath()).filePath(subFolder);
-      if (!QFileInfo(targetPath).exists()) {
-        continue;
-      }
-    }
-
-    QChar delimiter = entry.baseName().contains('-') ? '-' : '_';
-    QStringList parts = entry.baseName().split(delimiter, QString::SkipEmptyParts);
-    for (QString &part : parts) {
-      part[0] = part[0].toUpper();
-    }
-
-    themeList.append(parts.size() <= 1 || useFiles ? parts.join(' ') : QString("%1 (%2)").arg(parts[0], parts.mid(1).join(' ')));
-  }
-
-  return themeList;
-}
-
-QString getThemeName(const std::string &paramKey, Params &params) {
-  QString value = QString::fromStdString(params.get(paramKey));
-  QChar delimiter = value.contains('-') ? '-' : '_';
-
-  QStringList parts = value.split(delimiter, QString::SkipEmptyParts);
-  for (QString &part : parts) {
-    part[0] = part[0].toUpper();
-  }
-
-  if (value.contains('-') && parts.size() > 1) {
-    return QString("%1 (%2)").arg(parts[0], parts.mid(1).join(' '));
-  }
-  return parts.join(' ');
-}
-
-QString storeThemeName(const QString &input, const std::string &paramKey, Params &params) {
-  QString output = input.toLower().remove('(').remove(')');
-  output.replace(' ', input.contains('(') ? '-' : '_');
-  params.put(paramKey, output.toStdString());
-  return getThemeName(paramKey, params);
-}
-
 FrogPilotThemesPanel::FrogPilotThemesPanel(FrogPilotSettingsWindow *parent) : FrogPilotListWidget(parent), parent(parent) {
   const std::vector<std::tuple<QString, QString, QString, QString>> themeToggles {
-    {"PersonalizeOpenpilot", tr("Custom Theme"), tr("Custom openpilot themes."), "../frogpilot/assets/toggle_icons/frog.png"},
     {"CustomColors", tr("Color Scheme"), tr("Changes out openpilot's color scheme."), ""},
     {"CustomDistanceIcons", "Distance Button", "Changes out openpilot's distance button icons.", ""},
     {"CustomIcons", tr("Icon Pack"), tr("Changes out openpilot's icon pack."), ""},
@@ -110,15 +54,12 @@ FrogPilotThemesPanel::FrogPilotThemesPanel(FrogPilotSettingsWindow *parent) : Fr
     {"WheelIcon", tr("Steering Wheel"), tr("Enables a custom steering wheel icon in the top right of the screen."), ""},
     {"CustomSignals", tr("Turn Signal Animation"), tr("Enables themed turn signal animations."), ""},
     {"DownloadStatusLabel", tr("Download Status"), "", ""},
-
     {"HolidayThemes", tr("Holiday Themes"), tr("Changes the openpilot theme based on the current holiday. Minor holidays last one day, while major holidays (Easter, Christmas, Halloween, etc.) last the entire week."), "../frogpilot/assets/toggle_icons/icon_calendar.png"},
-
     {"RainbowPath", tr("Rainbow Path"), tr("Swap out the path in the onroad UI for a Mario Kart inspired 'Rainbow Path'."), "../frogpilot/assets/toggle_icons/icon_rainbow.png"},
-
     {"RandomEvents", tr("Random Events"), tr("Enables random cosmetic events that happen during certain driving conditions. These events are purely for fun and don't affect driving controls!"), "../frogpilot/assets/toggle_icons/icon_random.png"},
-
     {"StartupAlert", tr("Startup Alert"), tr("Controls the text of the 'Startup' alert message that appears when you start the drive."), "../frogpilot/assets/toggle_icons/icon_message.png"}
   };
+}
 
   for (const auto &[param, title, desc, icon] : themeToggles) {
     AbstractControl *themeToggle;
