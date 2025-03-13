@@ -101,6 +101,9 @@ QString storeThemeName(const QString &input, const std::string &paramKey, Params
 }
 
 FrogPilotThemesPanel::FrogPilotThemesPanel(FrogPilotSettingsWindow *parent) : FrogPilotListWidget(parent), parent(parent) {
+  //Ensure the custom theme is off
+  params.putBool("PersonalizeOpenpilot", false);
+
   const std::vector<std::tuple<QString, QString, QString, QString>> themeToggles {
     {"CustomColors", tr("Color Scheme"), tr("Changes out openpilot's color scheme."), ""},
     {"CustomDistanceIcons", "Distance Button", "Changes out openpilot's distance button icons.", ""},
@@ -122,7 +125,7 @@ FrogPilotThemesPanel::FrogPilotThemesPanel(FrogPilotSettingsWindow *parent) : Fr
   for (const auto &[param, title, desc, icon] : themeToggles) {
     AbstractControl *themeToggle;
 
-    if (param == "PersonalizeOpenpilot") {
+    if (param == "PersonalizeOpenpilot" && params.getBool("PersonalizeOpenpilot")) {
       FrogPilotParamManageControl *personalizeOpenpilotToggle = new FrogPilotParamManageControl(param, title, desc, icon);
       QObject::connect(personalizeOpenpilotToggle, &FrogPilotParamManageControl::manageButtonClicked, [this]() {
         showToggles(customThemeKeys);
