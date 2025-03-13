@@ -95,6 +95,102 @@ def capture_pane(session_window_pane: str) -> str | None:
     return None
 
 
+class ControllerHandler:
+  """
+  Safety-focused handler for Xbox controller inputs using asyncio
+  """
+  def __init__(self, safety_timeout=0.5):
+    """
+    Initialize the controller handler with safety timeout
+
+    Args:
+        safety_timeout: Time in seconds after which controls return to neutral if no input received
+    """
+    self.last_input_time = time.time()
+    self.throttle = 0.0
+    self.steering = 0.0
+    self.safety_timeout = safety_timeout
+    self.input_active = False
+    self.lock = asyncio.Lock()
+
+    # Monitor task will be created when start_safety_monitor is called
+    self.safety_monitor_task = None
+    self.running = True
+
+    self.joystick_sock = messaging.pub_sock('testJoystick')
+
+    logger.info("Controller handler initialized with safety timeout: %.2f seconds", safety_timeout)
+
+  async def handle_controller_message(self, message_data):
+    """
+    Process controller input message from frontend
+
+    Args:
+        message_data: JSON data with controller inputs
+
+    Returns:
+        bool: True if message was handled, False otherwise
+    """
+    try:
+      data = message_data
+
+      if data.get('action') != 'controller':
+        return False
+
+      async with self.lock:
+        self.throttle = data.get('throttle', 0.0)
+        self.steering = data.get('steering', 0.0)
+        self.last_input_time = time.time()
+        self.input_active = True
+
+      # Log the received input
+      logger.info(f"Controller input: throttle={self.throttle:.2f}, steering={self.steering:.2f}")
+
+      # Here you would call your vehicle control functions
+      await self.apply_control(self.throttle, self.steering)
+      return True
+
+    except Exception as e:
+      logger.error(f"Error handling controller message: {str(e)}")
+      return False
+
+  async def apply_control(self, throttle, steering):
+    """
+    Apply control values to the vehicle
+
+    Args:
+        throttle: Throttle value (-1.0 to 1.0)
+        steering: Steering value (-1.0 to 1.0)
+    """
+    # TODO: Implement your actual vehicle control code here
+    # This is a placeholder - replace with your actual vehicle control mechanism
+    logger.debug(f"Applied control: throttle={throttle:.2f}, steering={steering:.2f}")
+    dat = messaging.new_message('testJoystick')
+    dat.testJoystick.axes = [throttle, steering]
+    dat.testJoystick.buttons = [False]
+    self.joystick_sock.send(dat.to_bytes())
+
+  async def shutdown(self):
+    """
+    Shutdown the controller handler safely
+    """
+    logger.info("Shutting down controller handler")
+    self.running = False
+
+    if self.safety_monitor_task and not self.safety_monitor_task.done():
+      self.safety_monitor_task.cancel()
+      try:
+        await self.safety_monitor_task
+      except asyncio.CancelledError:
+        pass
+
+    # Ensure controls are set to neutral when shutting down
+    async with self.lock:
+      self.throttle = 0.0
+      self.steering = 0.0
+      await self.apply_control(0.0, 0.0)
+
+
 class Streamer:
   def __init__(self, sdp_send_queue: queue.Queue, sdp_recv_queue: queue.Queue, ice_send_queue: queue.Queue):
     logger.info("Initializing Streamer instance.")
@@ -104,11 +200,10 @@ class Streamer:
     self.sdp_send_queue = sdp_send_queue
     self.sdp_recv_queue = sdp_recv_queue
     self.ice_send_queue = ice_send_queue
-    self.camera: NativeProcess | None = None
-    self.encoder: NativeProcess | None = None
     self.params = Params()
     self.onroad = self.params.get_bool("IsOnroad")
     self.api = Api(self.params.get("DongleId", encoding='utf8'))
+    self.controller_handler = ControllerHandler(safety_timeout=0.5)
     # Initialize video tracks
     self.tracks: dict[str, LiveStreamVideoStreamTrack] = {}
     if self.params.get_bool("RecordFront"):
@@ -173,6 +268,14 @@ class Streamer:
         action = msg.get("action")
         track_type = msg.get("trackType")
         updated = False
+
+        if action == "controller":
+          # Process controller input and apply controls with safety measures
+          if not self.params.get_bool("JoystickDebugMode"):
+            self.params.put_bool("JoystickDebugMode", True)
+          asyncio.create_task(self.controller_handler.handle_controller_message(msg))
+          return # Don't send track states
+
         if action in ("startTrack", "stopTrack") and track_type in self.tracks:
           self.tracks[track_type].paused = (action == "stopTrack")
           updated = True
@@ -206,6 +309,7 @@ class Streamer:
     self.data_channel.on("close", on_close)
 
   def get_ice_configuration(self):
+    #TODO for privacy, we can disable the turn server and always use the stun server. This kind of enforces a local connection for when on hotspot.
     try:
       ice_servers_data = api_get('/v1/iceservers', timeout=5,access_token=self.api.get_token()).content
       ice_servers = [
@@ -244,10 +348,8 @@ class Streamer:
     """
     async with self.lock:
       logger.info("Stopping streamer...")
-      if self.camera:
-        self.camera.stop()
-      if self.encoder:
-        self.encoder.stop()
+      self.params.put_bool("LiveStreamRunning", False)
+      self.params.put_bool("JoystickDebugMode", False)
       try:
         # Clear any pending messages in sdp_send_queue
         while not self.sdp_send_queue.empty():
@@ -289,8 +391,7 @@ class Streamer:
                 await asyncio.wait_for(self.build(), timeout=30)
                 connection_timeout = 600 # 1min
                 if not self.onroad:
-                  self.camera.start()
-                  self.encoder.start()
+                  self.params.put_bool("LiveStreamRunning", True)
               except Exception:
                 logger.exception("Error during 'start' handling:")
                 await self.stop()

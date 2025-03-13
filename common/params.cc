@@ -555,6 +555,8 @@ std::unordered_map<std::string, uint32_t> keys = {
 
     //HoofPilot
     {"RecordRoad", PERSISTENT},
+    {"LiveStreamRunning", PERSISTENT},
+    {"EnableStreamer", PERSISTENT}
 };
 
 } // namespace

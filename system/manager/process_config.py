@@ -54,10 +54,17 @@ def run_classic_modeld(started, params, CP: car.CarParams, classic_model, frogpi
 def run_new_modeld(started, params, CP: car.CarParams, classic_model, frogpilot_toggles) -> bool:
   return started and not classic_model
 
+# hoofpilot functions
+def start_stream_encoder(started: bool, params: Params, CP: car.CarParams, classic_model, frogpilot_toggles) -> bool:
+  return params.get_bool("LiveSteaming") or (started and CP.notCar)
+
+def start_camerad(started: bool, params: Params, CP: car.CarParams, classic_model, frogpilot_toggles) -> bool:
+  return started or params.get_bool("IsDriverViewEnabled") or params.get_bool("LiveSteaming")
+
 procs = [
   DaemonProcess("manage_athenad", "system.athena.manage_athenad", "AthenadPid"),
 
-  NativeProcess("camerad", "system/camerad", ["./camerad"], driverview),
+  NativeProcess("camerad", "system/camerad", ["./camerad"], start_camerad),
   NativeProcess("logcatd", "system/logcatd", ["./logcatd"], allow_logging),
   NativeProcess("proclogd", "system/proclogd", ["./proclogd"], allow_logging),
   PythonProcess("logmessaged", "system.logmessaged", allow_logging),
@@ -66,7 +73,7 @@ procs = [
 
   PythonProcess("dmonitoringmodeld", "selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(not PC or WEBCAM)),
   NativeProcess("encoderd", "system/loggerd", ["./encoderd"], allow_logging),
-  NativeProcess("stream_encoderd", "system/loggerd", ["./encoderd", "--stream"], notcar),
+  NativeProcess("stream_encoderd", "system/loggerd", ["./encoderd", "--stream"], start_stream_encoder),
   NativeProcess("loggerd", "system/loggerd", ["./loggerd"], allow_logging),
   NativeProcess("modeld", "selfdrive/modeld", ["./modeld"], run_new_modeld),
   NativeProcess("mapsd", "selfdrive/navd", ["./mapsd"], run_classic_modeld),
