@@ -1,3 +1,5 @@
+#include "selfdrive/ui/qt/spinner.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <iostream>
@@ -5,45 +7,62 @@
 
 #include <QApplication>
 #include <QGridLayout>
-#include <QLabel>
-#include <QProgressBar>
-#include <QSocketNotifier>
 #include <QPainter>
+#include <QString>
+#include <QTransform>
+
 #include "system/hardware/hw.h"
 #include "selfdrive/ui/qt/qt_window.h"
 #include "selfdrive/ui/qt/util.h"
 
-class StatusWidget : public QWidget {
-  Q_OBJECT
+TrackWidget::TrackWidget(QWidget *parent) : QWidget(parent) {
+  setAttribute(Qt::WA_OpaquePaintEvent);
+  setFixedSize(spinner_size);
 
-public:
-  StatusWidget(QWidget *parent = nullptr);
+  // pre-compute all the track imgs. make this a gif instead?
+  QPixmap comma_img = loadPixmap("../assets/img_spinner_comma.png", spinner_size);
+  QPixmap track_img = loadPixmap("../assets/img_spinner_track.png", spinner_size);
 
-private slots:
-  void update(int n);
+  QTransform transform(1, 0, 0, 1, width() / 2, height() / 2);
+  QPixmap pm(spinner_size);
+  QPainter p(&pm);
+  p.setRenderHint(QPainter::SmoothPixmapTransform);
+  for (int i = 0; i < track_imgs.size(); ++i) {
+    p.resetTransform();
+    p.fillRect(0, 0, spinner_size.width(), spinner_size.height(), Qt::black);
+    p.drawPixmap(0, 0, comma_img);
+    p.setTransform(transform.rotate(360 / spinner_fps));
+    p.drawPixmap(-width() / 2, -height() / 2, track_img);
+    track_imgs[i] = pm.copy();
+  }
 
-private:
-  QLabel *text;
-  QProgressBar *progress_bar;
-  QSocketNotifier *notifier;
-  QPixmap comma_img;
+  m_anim.setDuration(1000);
+  m_anim.setStartValue(0);
+  m_anim.setEndValue(int(track_imgs.size() -1));
+  m_anim.setLoopCount(-1);
+  m_anim.start();
+  connect(&m_anim, SIGNAL(valueChanged(QVariant)), SLOT(update()));
+}
 
-protected:
-  void paintEvent(QPaintEvent *event) override;
-};
+void TrackWidget::paintEvent(QPaintEvent *event) {
+  QPainter painter(this);
+  painter.drawPixmap(0, 0, track_imgs[m_anim.currentValue().toInt()]);
+}
 
-StatusWidget::StatusWidget(QWidget *parent) : QWidget(parent) {
+// Spinner
+
+Spinner::Spinner(QWidget *parent) : QWidget(parent) {
   QGridLayout *main_layout = new QGridLayout(this);
   main_layout->setSpacing(0);
   main_layout->setMargin(200);
 
-  comma_img = loadPixmap("../assets/img_spinner_comma.png", QSize(200, 200));
+  main_layout->addWidget(new TrackWidget(this), 0, 0, Qt::AlignHCenter | Qt::AlignVCenter);
 
   text = new QLabel();
   text->setWordWrap(true);
   text->setVisible(false);
   text->setAlignment(Qt::AlignCenter);
-  main_layout->addWidget(text, 0, 0, Qt::AlignHCenter);
+  main_layout->addWidget(text, 1, 0, Qt::AlignHCenter);
 
   progress_bar = new QProgressBar();
   progress_bar->setRange(5, 100);
@@ -53,7 +72,7 @@ StatusWidget::StatusWidget(QWidget *parent) : QWidget(parent) {
   main_layout->addWidget(progress_bar, 1, 0, Qt::AlignHCenter);
 
   setStyleSheet(R"(
-    StatusWidget {
+    Spinner {
       background-color: black;
     }
     QLabel {
@@ -74,16 +93,10 @@ StatusWidget::StatusWidget(QWidget *parent) : QWidget(parent) {
   )");
 
   notifier = new QSocketNotifier(fileno(stdin), QSocketNotifier::Read);
-  QObject::connect(notifier, &QSocketNotifier::activated, this, &StatusWidget::update);
+  QObject::connect(notifier, &QSocketNotifier::activated, this, &Spinner::update);
 }
 
-void StatusWidget::paintEvent(QPaintEvent *event) {
-  QPainter painter(this);
-  painter.setRenderHint(QPainter::SmoothPixmapTransform);
-  painter.drawPixmap((width() - comma_img.width()) / 2, 50, comma_img);
-}
-
-void StatusWidget::update(int n) {
+void Spinner::update(int n) {
   std::string line;
   std::getline(std::cin, line);
 
@@ -101,7 +114,7 @@ void StatusWidget::update(int n) {
 int main(int argc, char *argv[]) {
   initApp(argc, argv);
   QApplication a(argc, argv);
-  StatusWidget status_widget;
-  setMainWindow(&status_widget);
+  Spinner spinner;
+  setMainWindow(&spinner);
   return a.exec();
 }
