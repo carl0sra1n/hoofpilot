@@ -257,7 +257,7 @@ void OffroadHome::refresh() {
   QString model = processModelName(uiState()->scene.model_name);
 
   date->setText(QLocale(uiState()->language.mid(5)).toString(QDateTime::currentDateTime(), "dddd, MMMM d"));
-  version->setText(getBrand() + " v" + getVersion().left(14).trimmed() + " - " + model);
+  version->setText(getBrand() + " Appaloosa" + " - " + model);
 
   date->setVisible(util::system_time_valid());
 
