@@ -68,8 +68,8 @@ TogglesPanel::TogglesPanel(SettingsWindow *parent) : ListWidget(parent) {
     },
     {
       "EnableStreamer",
-      tr("Stream live video to your phone"),
-      tr("Use the koinki stable website to stream your devices cameras to your phone in realtime."),
+      tr("Stream live video to Konik Stable"),
+      tr("Use the Konik Stable to stream your device's cameras in real time."),
       "../assets/offroad/icon_monitoring.png",
     },
     {
