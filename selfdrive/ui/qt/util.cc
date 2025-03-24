@@ -30,7 +30,7 @@ QString getBrand() {
 }
 
 QString getUserAgent() {
-  return "openpilot-" + getVersion();
+  return "hoofpilot-" + getVersion();
 }
 
 std::optional<QString> getDongleId() {
